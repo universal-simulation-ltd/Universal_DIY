@@ -1,4 +1,3 @@
-import { AdvancedMenu } from '@unisim/sdk'
 // Generated — `npm run credits` after any dependency change. Never edit it by
 // hand: it is read off the installed tree, so a hand-kept list drifts from the
 // lockfile the first time anyone upgrades anything, and a credits list naming a
@@ -16,6 +15,21 @@ import { useDiyStore } from '../../stores/diyStore'
 // Styling is inline rather than Tailwind to match the SDK dropdown's own rows
 // (the same 8px/14px rhythm and 13px label the profile and language rows use) —
 // these render inside SDK chrome, not ours.
+
+// About this app: at the foot of Tune this app (the navbar's `about`, App.tsx).
+// It was the only row of an Advanced section in this menu until SDK 0.308.0
+// (James, 2026-12-16: the pill is the profile, the app's rows and Tune this
+// app; Advanced and the knowledge base live in Tune).
+export const ABOUT = {
+  repo:    'https://github.com/universal-simulation-ltd/Universal_DIY',
+  subject: 'Your measurements',
+  plural:  true,
+  headline: 'Other calculators run your measurements on their servers.',
+  version: __APP_VERSION__,
+  credits,
+  noticesHref: 'https://github.com/universal-simulation-ltd/Universal_DIY/blob/main/THIRD-PARTY-NOTICES.md',
+}
+
 export default function AppMenu() {
   const replace = useDiyStore((s) => s.replace)
   const unit = useDiyStore((s) => s.unit)
@@ -42,21 +56,6 @@ export default function AppMenu() {
         onClick={() => {
           reset()
           navigate('cutlist')
-        }}
-      />
-
-      {/* Advanced — the SDK's own category, so every app in the suite has one in
-          the same place, and whatever goes in it next is one change rather than
-          nineteen. "About this app" is always its last row. */}
-      <AdvancedMenu
-        about={{
-          repo:    'https://github.com/universal-simulation-ltd/Universal_DIY',
-          subject: 'Your measurements',
-          plural:  true,
-          headline: 'Other calculators run your measurements on their servers.',
-          version: __APP_VERSION__,
-          credits,
-          noticesHref: 'https://github.com/universal-simulation-ltd/Universal_DIY/blob/main/THIRD-PARTY-NOTICES.md',
         }}
       />
     </>

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { UniversalAppsNavBar, UpdateNotice } from '@unisim/sdk'
-import AppMenu from './components/Header/AppMenu'
+import AppMenu, { ABOUT } from './components/Header/AppMenu'
 import ProductLogo from './components/Header/ProductLogo'
 import DiyApp from './components/diy/DiyApp'
 import Landing from './components/landing/Landing'
@@ -50,6 +50,7 @@ export default function App() {
         productLogo={<ProductLogo />}
         productHomeHref={import.meta.env.BASE_URL}
         actions={<AppMenu />}
+        about={ABOUT}
         actionsLabel="Example boxes"
         // `themeStore` puts this app's colour scheme in Tune this app (Light /
         // Dark / Match my device, over the account's global choice). `theme`
