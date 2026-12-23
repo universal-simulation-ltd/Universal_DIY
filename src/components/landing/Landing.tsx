@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { CONTAINER } from '../../lib/layout'
 import { hrefFor, navigate } from '../../lib/route'
+import { isOwnWork } from '../../lib/ownWork'
 import { encodeShare } from '../../lib/share'
+import { loadLocal } from '../../lib/storage'
 import { TEMPLATES, blankDesign, openFaces, type Template } from '../../lib/templates'
 import { formatShort, type Unit } from '../../lib/units'
 import type { Design } from '../../lib/panels'
 import { useDiyStore } from '../../stores/diyStore'
 import HeroAssembly from './HeroAssembly'
 import JoinSketch from './JoinSketch'
+import ReplaceDialog from './ReplaceDialog'
 import TemplatePreview from './TemplatePreview'
 import { btnPrimary } from '../ui'
 
@@ -27,6 +30,24 @@ export default function Landing() {
   const unit = useDiyStore((s) => s.unit)
   const mmDecimals = useDiyStore((s) => s.mmDecimals)
   const replace = useDiyStore((s) => s.replace)
+  const applyTemplate = useDiyStore((s) => s.applyTemplate)
+  // The starting point waiting for an answer, and the design it would replace.
+  const [asking, setAsking] = useState<{ losing: Design; start: () => void } | null>(null)
+
+  /** Open a starting point, asking first if that would lose somebody's work. */
+  function startFrom(apply: () => void) {
+    const start = () => {
+      apply()
+      navigate('cutlist')
+    }
+    // Both copies, because they can differ: another tab may have saved a
+    // different box since this page loaded, and a full browser store leaves the
+    // latest edits on screen only. The saved one is named first.
+    const losing = [loadLocal(), useDiyStore.getState()]
+      .find((copy) => copy !== null && isOwnWork(copy.design, copy.notes))
+    if (losing) setAsking({ losing: losing.design, start })
+    else start()
+  }
 
   // Not `no-print`. There is nothing here worth taking to a workshop, but
   // hiding the whole page would make Ctrl+P on the front door produce a blank
@@ -106,7 +127,7 @@ export default function Landing() {
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {TEMPLATES.map((template) => (
             <li key={template.id}>
-              <TemplateCard template={template} />
+              <TemplateCard template={template} onPick={() => startFrom(() => applyTemplate(template))} />
             </li>
           ))}
         </ul>
@@ -118,8 +139,7 @@ export default function Landing() {
             onClick={(e) => {
               if (isPlainClick(e)) {
                 e.preventDefault()
-                replace(blankDesign(), unit, {})
-                navigate('cutlist')
+                startFrom(() => replace(blankDesign(), unit, {}))
               }
             }}
             className="font-medium text-amber-800 underline underline-offset-2 hover:text-amber-900"
@@ -210,13 +230,21 @@ export default function Landing() {
           </p>
         </div>
       </section>
+
+      {asking && (
+        <ReplaceDialog
+          name={asking.losing.name || 'your box'}
+          size={sizeText(asking.losing, unit, mmDecimals)}
+          onReplace={asking.start}
+          onCancel={() => setAsking(null)}
+        />
+      )}
     </div>
   )
 }
 
-function TemplateCard({ template }: { template: Template }) {
+function TemplateCard({ template, onPick }: { template: Template; onPick: () => void }) {
   const unit = useDiyStore((s) => s.unit)
-  const applyTemplate = useDiyStore((s) => s.applyTemplate)
   // Bumped on hover to remount the drawing, which is what restarts its CSS
   // animation — see TemplatePreview.
   const [replay, setReplay] = useState(0)
@@ -238,8 +266,7 @@ function TemplateCard({ template }: { template: Template }) {
       onClick={(e) => {
         if (!isPlainClick(e)) return
         e.preventDefault()
-        applyTemplate(template)
-        navigate('cutlist')
+        onPick()
       }}
       onMouseEnter={() => setReplay((n) => n + 1)}
       onFocus={() => setReplay((n) => n + 1)}
