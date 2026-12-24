@@ -6,6 +6,7 @@ import { buildShareUrl } from '../../lib/share'
 import { downloadJson, fromProjectFile, toProjectFile } from '../../lib/storage'
 import type { Cutlist, Design } from '../../lib/panels'
 import { useDiyStore } from '../../stores/diyStore'
+import { beforeReplacingBox } from '../../stores/replaceStore'
 import { useSheet } from '../../stores/sheetStore'
 import { Key, OpenIcon, PrintIcon, SaveIcon, btnPrimary, btnSecondary } from '../ui'
 
@@ -31,7 +32,7 @@ export default function Exports({ design, cutlist }: { design: Design; cutlist: 
     const loaded = fromProjectFile(await file.text())
     if (!loaded) return setLoadError('That is not a Universal DIY project file, or it has been damaged.')
     setLoadError('')
-    replace(loaded.design, loaded.unit, loaded.notes)
+    beforeReplacingBox(() => replace(loaded.design, loaded.unit, loaded.notes))
   }
 
   const stem = safeFilename(design.name)

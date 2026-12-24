@@ -6,6 +6,7 @@ import { type PartsCutlist, type PartsProject } from '../../lib/parts'
 import { downloadJson, fromPartsFile, toPartsFile } from '../../lib/storage'
 import { areaM2 } from '../../lib/units'
 import { usePartsStore } from '../../stores/partsStore'
+import { beforeReplacingParts } from '../../stores/replaceStore'
 import { useSheet } from '../../stores/sheetStore'
 import { Key, OpenIcon, PrintIcon, SaveIcon, btnPrimary, btnSecondary } from '../ui'
 
@@ -43,7 +44,7 @@ export default function PartsExports({ project, cutlist }: { project: PartsProje
       return setLoadError('That is not a Universal DIY parts list, or it has been damaged. A saved box is a different file — open that on the box page.')
     }
     setLoadError('')
-    replace(loaded.project, loaded.unit, loaded.notes)
+    beforeReplacingParts(() => replace(loaded.project, loaded.unit, loaded.notes))
   }
 
   const stem = safeFilename(project.name, 'cut')

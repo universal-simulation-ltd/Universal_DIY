@@ -1,5 +1,6 @@
 import { EXAMPLES } from './examples'
 import type { Design } from './panels'
+import { emptyPartsProject, type PartsProject } from './parts'
 import { encodeShare } from './share'
 import { TEMPLATES, blankDesign } from './templates'
 
@@ -35,4 +36,13 @@ export function isOwnWork(design: Design, notes: Record<string, string>): boolea
   if (mine === null) return true
   return ![blankDesign(), ...TEMPLATES.map((t) => t.design), ...EXAMPLES.map((e) => e.design)]
     .some((start) => fingerprint(start) === mine)
+}
+
+/** The same question of a parts list, whose only starting point is the two-piece one. */
+export function isOwnParts(project: PartsProject, notes: Record<string, string>): boolean {
+  if (Object.values(notes).some((note) => note.trim() !== '')) return true
+  // Ids are made afresh for every list, so they say nothing about the work.
+  const content = (p: PartsProject) =>
+    JSON.stringify([p.name, p.joints.length, p.parts.map((part) => Object.entries({ ...part, id: '' }).sort())])
+  return content(project) !== content(emptyPartsProject())
 }

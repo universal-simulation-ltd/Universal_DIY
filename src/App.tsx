@@ -5,10 +5,12 @@ import ProductLogo from './components/Header/ProductLogo'
 import DiyApp from './components/diy/DiyApp'
 import Landing from './components/landing/Landing'
 import PartsApp from './components/parts/PartsApp'
+import ReplaceDialog from './components/ReplaceDialog'
 import { CONTAINER } from './lib/layout'
 import { navigate } from './lib/route'
 import { useRoute } from './lib/useRoute'
 import { useDiyStore } from './stores/diyStore'
+import { useReplaceStore } from './stores/replaceStore'
 import { useThemeStore } from './stores/themeStore'
 
 const REPO_URL = 'https://github.com/universal-simulation-ltd/Universal_DIY'
@@ -19,6 +21,8 @@ export default function App() {
   // The RESOLVED theme ('system' already turned into light or dark), which the
   // navbar paints with; see stores/themeStore.ts.
   const theme = useThemeStore((s) => s.effective)
+  const asking = useReplaceStore((s) => s.asking)
+  const stopAsking = useReplaceStore((s) => s.close)
 
   // A shared link carries a whole design in its hash, and whoever followed it
   // wants that box — not a menu asking what they are building. So a link always
@@ -68,6 +72,18 @@ export default function App() {
       <div className={`${CONTAINER} no-print pt-4`}>
         <UpdateNotice />
       </div>
+
+      {asking && (
+        <ReplaceDialog
+          name={asking.name}
+          size={asking.size}
+          onReplace={() => {
+            stopAsking()
+            asking.go()
+          }}
+          onCancel={stopAsking}
+        />
+      )}
 
       <main className="flex-1">
         {showCalculator ? <DiyApp /> : route === 'parts' ? <PartsApp /> : <Landing />}

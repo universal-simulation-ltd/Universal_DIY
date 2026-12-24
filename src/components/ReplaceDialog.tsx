@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef } from 'react'
-import { btnSecondary } from '../ui'
+import { btnSecondary } from './ui'
 
 /**
- * Asked before a template replaces a design somebody has worked on. The app
- * keeps one box at a time, so there is no getting the old one back afterwards.
+ * Asked before something replaces a design somebody has worked on. The app keeps
+ * one box and one parts list at a time, so there is no getting the old one back.
  *
  * A native `<dialog>`: the browser holds focus inside it, closes it on Escape
- * and returns focus to the card that opened it.
+ * and returns focus to whatever opened it.
  */
 export default function ReplaceDialog({ name, size, onReplace, onCancel }: {
   name: string
@@ -37,7 +37,7 @@ export default function ReplaceDialog({ name, size, onReplace, onCancel }: {
     >
       <h2 id={titleId} className="text-base font-semibold break-words">Replace {name}?</h2>
       <p id={bodyId} className="mt-2 text-sm text-slate-600">
-        Your design ({size}) will be lost.
+        Your design ({size}) will be lost. To keep it, press Cancel and save it first.
       </p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button

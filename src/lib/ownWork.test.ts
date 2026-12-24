@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { EXAMPLES } from './examples'
-import { isOwnWork } from './ownWork'
+import { isOwnParts, isOwnWork } from './ownWork'
 import type { Design } from './panels'
+import { emptyPartsProject } from './parts'
 import { sanitiseDesign } from './storage'
 import { TEMPLATES, blankDesign } from './templates'
 
@@ -60,5 +61,20 @@ describe('text cut off half way through an emoji still gets an answer', () => {
 
   it('half an emoji on its own', () => {
     expect(isOwnWork({ ...base, name: '\uDD28' }, {})).toBe(true)
+  })
+})
+
+describe('a parts list', () => {
+  it('is not own work as it is handed over, whatever its ids', () => {
+    expect(isOwnParts(emptyPartsProject(), {})).toBe(false)
+    expect(isOwnParts(JSON.parse(JSON.stringify(emptyPartsProject())), { A: ' ' })).toBe(false)
+  })
+
+  it('is own work once a piece, the name or a note changes', () => {
+    const { parts, ...rest } = emptyPartsProject()
+    expect(isOwnParts({ ...rest, parts: [parts[0], { ...parts[1], length: 401 }] }, {})).toBe(true)
+    expect(isOwnParts({ ...rest, parts: parts.slice(1) }, {})).toBe(true)
+    expect(isOwnParts({ ...rest, parts, name: 'Shelves' }, {})).toBe(true)
+    expect(isOwnParts({ ...rest, parts }, { A: 'good face out' })).toBe(true)
   })
 })

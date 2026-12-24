@@ -146,3 +146,24 @@ export function parseLength(input: string, unit: Unit): number | null {
   const n = Number(raw)
   return Number.isFinite(n) ? unitToMm(n, unit) : null
 }
+
+/**
+ * "600 × 400 × 300 mm".
+ *
+ * `formatShort` rather than `formatLength` because the long form appends a
+ * decimal-inch tail to every figure and three of those in a row is a sentence
+ * nobody reads; the unit suffix is skipped for inches because the fraction
+ * already carries its own ″.
+ *
+ * The template cards pass 0 decimals: an advertised starting size is not a cut
+ * size, every template is a round number, and "600.0" is a decimal place
+ * carrying nothing. The resume line does NOT — that is somebody's own saved
+ * box, it may well be 612.5 mm, and rounding a number the user typed is how a
+ * page tells them their design is something it isn't.
+ */
+export function sizeText(design: { width: number; depth: number; height: number }, unit: Unit, mmDecimals: 0 | 1): string {
+  const dims = [design.width, design.depth, design.height]
+    .map((mm) => formatShort(mm, unit, mmDecimals))
+    .join(' × ')
+  return unit === 'in' ? dims : `${dims} ${unit}`
+}

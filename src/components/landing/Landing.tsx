@@ -1,16 +1,13 @@
 import { useState } from 'react'
 import { CONTAINER } from '../../lib/layout'
 import { hrefFor, navigate } from '../../lib/route'
-import { isOwnWork } from '../../lib/ownWork'
 import { encodeShare } from '../../lib/share'
-import { loadLocal } from '../../lib/storage'
 import { TEMPLATES, blankDesign, openFaces, type Template } from '../../lib/templates'
-import { formatShort, type Unit } from '../../lib/units'
-import type { Design } from '../../lib/panels'
+import { sizeText } from '../../lib/units'
 import { useDiyStore } from '../../stores/diyStore'
+import { beforeReplacingBox } from '../../stores/replaceStore'
 import HeroAssembly from './HeroAssembly'
 import JoinSketch from './JoinSketch'
-import ReplaceDialog from './ReplaceDialog'
 import TemplatePreview from './TemplatePreview'
 import { btnPrimary } from '../ui'
 
@@ -31,22 +28,13 @@ export default function Landing() {
   const mmDecimals = useDiyStore((s) => s.mmDecimals)
   const replace = useDiyStore((s) => s.replace)
   const applyTemplate = useDiyStore((s) => s.applyTemplate)
-  // The starting point waiting for an answer, and the design it would replace.
-  const [asking, setAsking] = useState<{ losing: Design; start: () => void } | null>(null)
 
   /** Open a starting point, asking first if that would lose somebody's work. */
   function startFrom(apply: () => void) {
-    const start = () => {
+    beforeReplacingBox(() => {
       apply()
       navigate('cutlist')
-    }
-    // Both copies, because they can differ: another tab may have saved a
-    // different box since this page loaded, and a full browser store leaves the
-    // latest edits on screen only. The saved one is named first.
-    const losing = [loadLocal(), useDiyStore.getState()]
-      .find((copy) => copy !== null && isOwnWork(copy.design, copy.notes))
-    if (losing) setAsking({ losing: losing.design, start })
-    else start()
+    })
   }
 
   // Not `no-print`. There is nothing here worth taking to a workshop, but
@@ -230,15 +218,6 @@ export default function Landing() {
           </p>
         </div>
       </section>
-
-      {asking && (
-        <ReplaceDialog
-          name={asking.losing.name || 'your box'}
-          size={sizeText(asking.losing, unit, mmDecimals)}
-          onReplace={asking.start}
-          onCancel={() => setAsking(null)}
-        />
-      )}
     </div>
   )
 }
@@ -291,27 +270,6 @@ function TemplateCard({ template, onPick }: { template: Template; onPick: () => 
       </p>
     </a>
   )
-}
-
-/**
- * "600 × 400 × 300 mm".
- *
- * `formatShort` rather than `formatLength` because the long form appends a
- * decimal-inch tail to every figure and three of those in a row is a sentence
- * nobody reads; the unit suffix is skipped for inches because the fraction
- * already carries its own ″.
- *
- * The template cards pass 0 decimals: an advertised starting size is not a cut
- * size, every template is a round number, and "600.0" is a decimal place
- * carrying nothing. The resume line does NOT — that is somebody's own saved
- * box, it may well be 612.5 mm, and rounding a number the user typed is how a
- * page tells them their design is something it isn't.
- */
-function sizeText(design: Design, unit: Unit, mmDecimals: 0 | 1): string {
-  const dims = [design.width, design.depth, design.height]
-    .map((mm) => formatShort(mm, unit, mmDecimals))
-    .join(' × ')
-  return unit === 'in' ? dims : `${dims} ${unit}`
 }
 
 /**

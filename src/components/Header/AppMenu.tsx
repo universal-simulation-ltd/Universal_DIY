@@ -6,6 +6,7 @@ import credits from '../../generated/credits.json'
 import { EXAMPLES } from '../../lib/examples'
 import { navigate } from '../../lib/route'
 import { useDiyStore } from '../../stores/diyStore'
+import { beforeReplacingBox } from '../../stores/replaceStore'
 
 // The per-app rows that slot into <UniversalAppsNavBar />'s `actions` prop —
 // ROWS ONLY, no trigger and no panel of its own. The SDK renders them inside the
@@ -45,8 +46,10 @@ export default function AppMenu() {
           key={example.id}
           label={example.label}
           onClick={() => {
-            replace({ ...example.design }, unit, {})
-            navigate('cutlist')
+            beforeReplacingBox(() => {
+              replace({ ...example.design }, unit, {})
+              navigate('cutlist')
+            })
           }}
         />
       ))}
@@ -54,8 +57,10 @@ export default function AppMenu() {
         label="Start a new box"
         glyph="✦"
         onClick={() => {
-          reset()
-          navigate('cutlist')
+          beforeReplacingBox(() => {
+            reset()
+            navigate('cutlist')
+          })
         }}
       />
     </>
