@@ -8,6 +8,7 @@ import { areaM2 } from '../../lib/units'
 import { usePartsStore } from '../../stores/partsStore'
 import { beforeReplacingParts } from '../../stores/replaceStore'
 import { useSheet } from '../../stores/sheetStore'
+import KeepButton from '../KeepButton'
 import { Key, OpenIcon, PrintIcon, SaveIcon, btnPrimary, btnSecondary } from '../ui'
 
 /**
@@ -25,6 +26,7 @@ import { Key, OpenIcon, PrintIcon, SaveIcon, btnPrimary, btnSecondary } from '..
 export default function PartsExports({ project, cutlist }: { project: PartsProject; cutlist: PartsCutlist }) {
   const unit = usePartsStore((s) => s.unit)
   const notes = usePartsStore((s) => s.notes)
+  const edging = usePartsStore((s) => s.edging)
   const replace = usePartsStore((s) => s.replace)
   const [loadError, setLoadError] = useState('')
 
@@ -44,7 +46,7 @@ export default function PartsExports({ project, cutlist }: { project: PartsProje
       return setLoadError('That is not a Universal DIY parts list, or it has been damaged. A saved box is a different file — open that on the box page.')
     }
     setLoadError('')
-    beforeReplacingParts(() => replace(loaded.project, loaded.unit, loaded.notes))
+    beforeReplacingParts(() => replace(loaded.project, loaded.unit, loaded.notes, loaded.edging))
   }
 
   const stem = safeFilename(project.name, 'cut')
@@ -77,15 +79,17 @@ export default function PartsExports({ project, cutlist }: { project: PartsProje
         <button
           type="button"
           data-testid="download-parts-csv"
-          onClick={() => downloadCsv(toCsv(cutlist.types, '', notes), `${stem}-cutlist.csv`)}
+          onClick={() => downloadCsv(toCsv(cutlist.types, '', notes, edging), `${stem}-cutlist.csv`)}
           className={btnSecondary}
         >
           Download CSV
         </button>
 
+        <KeepButton work={{ kind: 'parts', data: { project, unit, notes, edging } }} />
+
         <button
           type="button"
-          onClick={() => downloadJson(toPartsFile({ project, unit, notes }), `${stem}.unidiy-parts.json`)}
+          onClick={() => downloadJson(toPartsFile({ project, unit, notes, edging }), `${stem}.unidiy-parts.json`)}
           className={btnSecondary}
         >
           <Key><SaveIcon /></Key>

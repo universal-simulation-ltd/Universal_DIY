@@ -1,3 +1,4 @@
+import type { Edging } from './edging'
 import { EXAMPLES } from './examples'
 import type { Design } from './panels'
 import { emptyPartsProject, type PartsProject } from './parts'
@@ -29,7 +30,8 @@ function fingerprint(design: Design): string | null {
  * but here. Compared by content rather than by a "changed" flag, because the
  * design outlives the page that would have been holding the flag.
  */
-export function isOwnWork(design: Design, notes: Record<string, string>): boolean {
+export function isOwnWork(design: Design, notes: Record<string, string>, edging: Edging = {}): boolean {
+  if (Object.values(edging).some(Boolean)) return true
   if (Object.values(notes).some((note) => note.trim() !== '')) return true
   const mine = fingerprint(design)
   // Every starting point encodes cleanly, so this is not one of them.
@@ -39,7 +41,8 @@ export function isOwnWork(design: Design, notes: Record<string, string>): boolea
 }
 
 /** The same question of a parts list, whose only starting point is the two-piece one. */
-export function isOwnParts(project: PartsProject, notes: Record<string, string>): boolean {
+export function isOwnParts(project: PartsProject, notes: Record<string, string>, edging: Edging = {}): boolean {
+  if (Object.values(edging).some(Boolean)) return true
   if (Object.values(notes).some((note) => note.trim() !== '')) return true
   // Ids are made afresh for every list, so they say nothing about the work.
   const content = (p: PartsProject) =>

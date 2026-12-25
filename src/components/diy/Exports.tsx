@@ -8,11 +8,13 @@ import type { Cutlist, Design } from '../../lib/panels'
 import { useDiyStore } from '../../stores/diyStore'
 import { beforeReplacingBox } from '../../stores/replaceStore'
 import { useSheet } from '../../stores/sheetStore'
+import KeepButton from '../KeepButton'
 import { Key, OpenIcon, PrintIcon, SaveIcon, btnPrimary, btnSecondary } from '../ui'
 
 export default function Exports({ design, cutlist }: { design: Design; cutlist: Cutlist }) {
   const unit = useDiyStore((s) => s.unit)
   const notes = useDiyStore((s) => s.notes)
+  const edging = useDiyStore((s) => s.edging)
   const replace = useDiyStore((s) => s.replace)
   const [shareUrl, setShareUrl] = useState('')
   const [loadError, setLoadError] = useState('')
@@ -32,7 +34,7 @@ export default function Exports({ design, cutlist }: { design: Design; cutlist: 
     const loaded = fromProjectFile(await file.text())
     if (!loaded) return setLoadError('That is not a Universal DIY project file, or it has been damaged.')
     setLoadError('')
-    beforeReplacingBox(() => replace(loaded.design, loaded.unit, loaded.notes))
+    beforeReplacingBox(() => replace(loaded.design, loaded.unit, loaded.notes, loaded.edging))
   }
 
   const stem = safeFilename(design.name)
@@ -62,15 +64,17 @@ export default function Exports({ design, cutlist }: { design: Design; cutlist: 
         <button
           type="button"
           data-testid="download-csv"
-          onClick={() => downloadCsv(toCsv(cutlist.types, design.material, notes), `${stem}-cutlist.csv`)}
+          onClick={() => downloadCsv(toCsv(cutlist.types, design.material, notes, edging), `${stem}-cutlist.csv`)}
           className={btnSecondary}
         >
           Download CSV
         </button>
 
+        <KeepButton work={{ kind: 'box', data: { design, unit, notes, edging } }} />
+
         <button
           type="button"
-          onClick={() => downloadJson(toProjectFile({ design, unit, notes }), `${stem}.unidiy.json`)}
+          onClick={() => downloadJson(toProjectFile({ design, unit, notes, edging }), `${stem}.unidiy.json`)}
           className={btnSecondary}
         >
           <Key><SaveIcon /></Key>

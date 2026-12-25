@@ -29,6 +29,9 @@ export default function SheetPlan({ pieces, unit, mmDecimals }: Props) {
   const kerf = useSheetStore((s) => s.kerf)
   const trim = useSheetStore((s) => s.trim)
   const offcuts = useSheetStore((s) => s.offcuts)
+  const customW = useSheetStore((s) => s.customW)
+  const customH = useSheetStore((s) => s.customH)
+  const setCustomSheet = useSheetStore((s) => s.setCustomSheet)
   const setSheet = useSheetStore((s) => s.setSheet)
   const setKerf = useSheetStore((s) => s.setKerf)
   const setTrim = useSheetStore((s) => s.setTrim)
@@ -40,7 +43,7 @@ export default function SheetPlan({ pieces, unit, mmDecimals }: Props) {
   // packs and is a pure function of exactly these arguments, so re-running it
   // because a tooltip opened would be pure waste — and it is the only thing in
   // this app expensive enough for that to be worth a line.
-  const key = JSON.stringify([pieces, sheet.id, kerf, trim, offcuts])
+  const key = JSON.stringify([pieces, sheet.id, sheet.w, sheet.h, kerf, trim, offcuts])
   const plans = useMemo(
     // ⚠️ The offcut list is passed to EVERY group, which is right for a box (one
     // material) and a deliberate simplification for a mixed parts list: an
@@ -78,7 +81,14 @@ export default function SheetPlan({ pieces, unit, mmDecimals }: Props) {
             {SHEETS.map((s) => (
               <option key={s.id} value={s.id}>{s.label}</option>
             ))}
+            <option value="custom">Your own size</option>
           </select>
+          {sheet.id === 'custom' && (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <LengthField label="Sheet length" mm={customW} unit={unit} mmDecimals={mmDecimals} onChange={(mm) => setCustomSheet({ customW: mm })} />
+              <LengthField label="Sheet width" mm={customH} unit={unit} mmDecimals={mmDecimals} onChange={(mm) => setCustomSheet({ customH: mm })} />
+            </div>
+          )}
         </div>
         <LengthField
           label="Saw kerf"

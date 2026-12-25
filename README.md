@@ -48,6 +48,11 @@ Part of the [Universal Apps](https://opensource.unisim.co.uk) suite by
 - **Light or dark.** Tune this app → Light, Dark or System (match the device); it opens
   light. Dark is for the screen: the drawings stay paper-white and the printed
   sheet is the same either way.
+- **My designs.** Keep a copy of a box or a parts list in the browser, open it
+  again from the front page, and keep the current one before something replaces
+  it.
+- **Your own sheet size**, as well as the four common ones.
+- **Edge banding** per cut size, with the total length on the printed list.
 - **Save, open and share.** A `.unidiy.json` project file, and the whole design
   encoded in the URL hash so a link needs no server at all.
 

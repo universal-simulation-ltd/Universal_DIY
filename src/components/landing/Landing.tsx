@@ -8,6 +8,7 @@ import { useDiyStore } from '../../stores/diyStore'
 import { beforeReplacingBox } from '../../stores/replaceStore'
 import HeroAssembly from './HeroAssembly'
 import JoinSketch from './JoinSketch'
+import MyDesigns from './MyDesigns'
 import TemplatePreview from './TemplatePreview'
 import { btnPrimary } from '../ui'
 
@@ -100,6 +101,8 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      <MyDesigns />
 
       {/* --- templates ----------------------------------------------------- */}
       <section className={`${CONTAINER} py-8 sm:py-10`}>

@@ -1,5 +1,7 @@
 import { UNGROUPED, type PartsCutlist, type PartsProject } from '../../lib/parts'
 import { areaM2, formatLength } from '../../lib/units'
+import { edgingLength } from '../../lib/edging'
+import EdgingCell from '../EdgingCell'
 import { usePartsStore } from '../../stores/partsStore'
 
 /**
@@ -19,6 +21,9 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
   const mmDecimals = usePartsStore((s) => s.mmDecimals)
   const notes = usePartsStore((s) => s.notes)
   const setNote = usePartsStore((s) => s.setNote)
+  const edging = usePartsStore((s) => s.edging)
+  const setEdging = usePartsStore((s) => s.setEdging)
+  const banding = edgingLength(cutlist.types, edging)
 
   const fmt = (mm: number) => formatLength(mm, { unit, mmDecimals })
   const pieceOf = (letter: string) => cutlist.pieces.find((p) => p.typeLetter === letter)
@@ -42,6 +47,7 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
             value={`${pieceCount} from ${cutlist.types.length} sizes`}
           />
           <Fact term="Board area" value={`${areaM2(cutlist.totalArea).toFixed(2)} m²`} />
+          {banding > 0 && <Fact term="Edge banding" value={`${(banding / 1000).toFixed(2)} m, plus waste`} />}
           <Fact term="Joints" value={String(project.joints.length)} />
           {multiProject && <Fact term="Projects" value={String(cutlist.groups.length)} />}
         </dl>
@@ -67,6 +73,7 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
           kerf, which affects how many pieces fit on a sheet, never how big a piece is. Sizes are
           for the pieces themselves; this sheet says nothing about where they sit in the finished
           thing.
+          {banding > 0 && ' Sizes are not reduced for edge banding; if yours is thick, allow for it.'}
         </p>
       </header>
 
@@ -94,6 +101,7 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
                   <th scope="col" className="py-1.5 pr-2 font-medium">Thick</th>
                   <th scope="col" className="py-1.5 pr-2 font-medium">Grain</th>
                   <th scope="col" className="py-1.5 pr-2 font-medium">Material</th>
+                  <th scope="col" className="py-1.5 pr-2 font-medium">Edging</th>
                   <th scope="col" className="py-1.5 font-medium">Notes</th>
                 </tr>
               </thead>
@@ -126,6 +134,7 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
                       <td className="tnum py-2 pr-2 text-slate-700">{fmt(type.thickness)}</td>
                       <td className="py-2 pr-2 whitespace-nowrap text-slate-700">{type.grain}</td>
                       <td className="py-2 pr-2 text-slate-700">{type.material}</td>
+                      <EdgingCell letter={type.letter} value={edging[type.letter]} onChange={(code) => setEdging(type.letter, code)} />
                       <td className="py-2">
                         <input
                           type="text"

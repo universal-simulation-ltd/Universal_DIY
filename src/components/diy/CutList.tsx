@@ -1,5 +1,7 @@
 import { AXIS_LABEL, type Cutlist, type Design } from '../../lib/panels'
 import { areaM2, formatLength } from '../../lib/units'
+import { edgingLength } from '../../lib/edging'
+import EdgingCell from '../EdgingCell'
 import { useDiyStore } from '../../stores/diyStore'
 
 /**
@@ -19,6 +21,9 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
   const mmDecimals = useDiyStore((s) => s.mmDecimals)
   const notes = useDiyStore((s) => s.notes)
   const setNote = useDiyStore((s) => s.setNote)
+  const edging = useDiyStore((s) => s.edging)
+  const setEdging = useDiyStore((s) => s.setEdging)
+  const banding = edgingLength(cutlist.types, edging)
   const hover = useDiyStore((s) => s.hover)
   const setHover = useDiyStore((s) => s.setHover)
 
@@ -45,6 +50,7 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
           />
           <Fact term="Pieces" value={`${cutlist.pieces.length} from ${cutlist.types.length} sizes`} />
           <Fact term="Board area" value={`${areaM2(cutlist.totalArea).toFixed(2)} m²`} />
+          {banding > 0 && <Fact term="Edge banding" value={`${(banding / 1000).toFixed(2)} m, plus waste`} />}
         </dl>
         <p className="mt-2 text-xs text-slate-700">
           <span className="font-medium">How the panels meet:</span> {cutlist.wrapSummary}.
@@ -59,6 +65,7 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
           says otherwise. Butt joints throughout. These sizes carry no allowance for saw kerf, and
           they should not: the kerf changes how many pieces fit on a sheet, never how big a piece
           is. The cutting plan is where it gets counted.
+          {banding > 0 && ' Sizes are not reduced for edge banding; if yours is thick, allow for it.'}
         </p>
       </header>
 
@@ -76,6 +83,7 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
               <th scope="col" className="py-1.5 pr-2 font-medium">Grain</th>
               <th scope="col" className="py-1.5 pr-2 font-medium">Material</th>
               <th scope="col" className="py-1.5 pr-2 font-medium">Good face</th>
+              <th scope="col" className="py-1.5 pr-2 font-medium">Edging</th>
               <th scope="col" className="py-1.5 font-medium">Notes</th>
             </tr>
           </thead>
@@ -106,6 +114,7 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
                   <td className="py-2 pr-2 text-slate-700 whitespace-nowrap">{type.grain}</td>
                   <td className="py-2 pr-2 text-slate-700">{design.material}</td>
                   <td className="py-2 pr-2 text-slate-700">Out</td>
+                  <EdgingCell letter={type.letter} value={edging[type.letter]} onChange={(code) => setEdging(type.letter, code)} />
                   <td className="py-2">
                     <input
                       type="text"

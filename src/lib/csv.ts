@@ -15,6 +15,7 @@
 // to a spreadsheet or another tool, where per-piece rows are noise.
 // ---------------------------------------------------------------------------
 
+import { edgingLabel, type Edging } from './edging'
 import type { PieceType } from './panels'
 
 export const CSV_COLUMNS = ['Length', 'Width', 'Qty', 'Label', 'Material', 'Grain', 'Notes'] as const
@@ -39,8 +40,11 @@ export function toCsv(
   types: PieceType[],
   material: string,
   notes: Record<string, string> = {},
+  edging: Edging = {},
 ): string {
-  const rows = [CSV_COLUMNS.join(',')]
+  // Added at the end, and only when an edge is banded, so the import columns stay put.
+  const banded = types.some((t) => edging[t.letter])
+  const rows = [[...CSV_COLUMNS, ...(banded ? ['Edging'] : [])].join(',')]
   for (const t of types) {
     rows.push([
       csvNumber(t.length),
@@ -50,6 +54,7 @@ export function toCsv(
       cell(t.material ?? material),
       cell(t.grain),
       cell(notes[t.letter] ?? ''),
+      ...(banded ? [cell(edging[t.letter] ? edgingLabel(edging[t.letter]) : '')] : []),
     ].join(','))
   }
   // Trailing newline: spreadsheets and `wc -l` both expect one, and importers

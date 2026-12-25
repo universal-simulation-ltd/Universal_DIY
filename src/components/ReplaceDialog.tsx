@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef } from 'react'
-import { btnSecondary } from './ui'
+import { useEffect, useId, useRef, useState } from 'react'
+import { btnPrimary, btnSecondary } from './ui'
 
 /**
  * Asked before something replaces a design somebody has worked on. The app keeps
@@ -8,9 +8,11 @@ import { btnSecondary } from './ui'
  * A native `<dialog>`: the browser holds focus inside it, closes it on Escape
  * and returns focus to whatever opened it.
  */
-export default function ReplaceDialog({ name, size, onReplace, onCancel }: {
+export default function ReplaceDialog({ name, size, onKeep, onReplace, onCancel }: {
   name: string
   size: string
+  /** Keep a copy in My designs, then replace; false if it could not be kept. */
+  onKeep: () => boolean
   onReplace: () => void
   onCancel: () => void
 }) {
@@ -18,6 +20,7 @@ export default function ReplaceDialog({ name, size, onReplace, onCancel }: {
   const bodyId = useId()
   const ref = useRef<HTMLDialogElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const [full, setFull] = useState(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -37,9 +40,17 @@ export default function ReplaceDialog({ name, size, onReplace, onCancel }: {
     >
       <h2 id={titleId} className="text-base font-semibold break-words">Replace {name}?</h2>
       <p id={bodyId} className="mt-2 text-sm text-slate-600">
-        Your design ({size}) will be lost. To keep it, press Cancel and save it first.
+        Your design ({size}) is not in My designs, so replacing it would lose it.
       </p>
+      {full && <p role="alert" className="mt-2 text-sm text-red-700">This browser would not store a copy. Press Cancel and save it as a file instead.</p>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          onClick={(e) => { if (e.detail < 2 && !onKeep()) setFull(true) }}
+          className={btnPrimary}
+        >
+          Keep a copy and replace
+        </button>
         <button
           type="button"
           // The second half of a double click on a card can land here, and that

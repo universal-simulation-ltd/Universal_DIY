@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { SHEETS, type Sheet } from '../lib/materials'
 import type { Offcut } from '../lib/nest'
-import { DEFAULT_SAW, loadSaw, saveSaw } from '../lib/storage'
+import { CUSTOM_SHEET, DEFAULT_SAW, loadSaw, saveSaw, sheetSide } from '../lib/storage'
 
 /**
  * The saw and the sheet — shared by both pages, on purpose.
@@ -21,7 +21,11 @@ export interface SheetState {
   trim: number
   /** Stock already on your rack, used up before any sheet is bought. */
   offcuts: Offcut[]
+  /** Your own sheet, used when `sheetId` is 'custom', mm. */
+  customW: number
+  customH: number
 
+  setCustomSheet: (patch: { customW?: number; customH?: number }) => void
   setSheet: (id: string) => void
   setKerf: (mm: number) => void
   setTrim: (mm: number) => void
@@ -45,13 +49,18 @@ export const useSheetStore = create<SheetState>((set, get) => {
   const start = typeof window === 'undefined' ? { ...DEFAULT_SAW } : loadSaw()
   const change = (patch: Partial<SheetState>) => {
     set(patch)
-    const { sheetId, kerf, trim, offcuts } = get()
-    saveSaw({ sheetId, kerf, trim, offcuts })
+    const { sheetId, kerf, trim, offcuts, customW, customH } = get()
+    saveSaw({ sheetId, kerf, trim, offcuts, customW, customH })
   }
 
   return {
     ...start,
     setSheet: (sheetId) => change({ sheetId }),
+    setCustomSheet: ({ customW, customH }) =>
+      change({
+        customW: sheetSide(customW ?? get().customW),
+        customH: sheetSide(customH ?? get().customH),
+      }),
     // Negative would mean a saw that adds wood. Clamped rather than refused, so
     // a stray minus sign does not wipe the field you were editing.
     setKerf: (mm) => change({ kerf: Math.max(0, Math.min(50, mm)) }),
@@ -74,5 +83,10 @@ export const useSheetStore = create<SheetState>((set, get) => {
 /** The chosen sheet, falling back to the first rather than to undefined. */
 export function useSheet(): Sheet {
   const sheetId = useSheetStore((s) => s.sheetId)
+  const w = useSheetStore((s) => s.customW)
+  const h = useSheetStore((s) => s.customH)
+  if (sheetId === CUSTOM_SHEET) {
+    return { id: CUSTOM_SHEET, label: `${Math.round(w * 10) / 10} × ${Math.round(h * 10) / 10} mm (your size)`, w, h }
+  }
   return SHEETS.find((s) => s.id === sheetId) ?? SHEETS[0]
 }

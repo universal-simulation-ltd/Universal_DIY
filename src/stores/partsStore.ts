@@ -17,6 +17,7 @@ import {
   type PartsProject,
 } from '../lib/parts'
 import { loadLocalParts, saveLocalParts } from '../lib/storage'
+import type { Edging, EdgingCode } from '../lib/edging'
 import type { Unit } from '../lib/units'
 
 /**
@@ -38,6 +39,8 @@ export interface PartsState {
   mmDecimals: 0 | 1
   /** Free text per piece letter, printed in the Notes column. */
   notes: Record<string, string>
+  /** Banded edges by piece letter. */
+  edging: Edging
   /**
    * The end waiting for a partner, or null. The whole join interaction is this
    * one field: click an end to arm it, click a second to make the joint.
@@ -50,6 +53,7 @@ export interface PartsState {
   setUnit: (unit: Unit) => void
   setMmDecimals: (dp: 0 | 1) => void
   setNote: (letter: string, text: string) => void
+  setEdging: (letter: string, code: EdgingCode) => void
 
   patchPart: (id: string, patch: Partial<Part>) => void
   addPart: () => void
@@ -62,11 +66,11 @@ export interface PartsState {
   flipJoint: (id: string) => void
   unjoin: (id: string) => void
 
-  replace: (project: PartsProject, unit: Unit, notes: Record<string, string>) => void
+  replace: (project: PartsProject, unit: Unit, notes: Record<string, string>, edging?: Edging) => void
   reset: () => void
 }
 
-function initial(): { project: PartsProject; unit: Unit; notes: Record<string, string> } {
+function initial(): { project: PartsProject; unit: Unit; notes: Record<string, string>; edging?: Edging } {
   const local = typeof window === 'undefined' ? null : loadLocalParts()
   if (local) return local
   return { project: emptyPartsProject(), unit: 'mm', notes: {} }
@@ -75,8 +79,8 @@ function initial(): { project: PartsProject; unit: Unit; notes: Record<string, s
 export const usePartsStore = create<PartsState>((set, get) => {
   const start = initial()
   const persist = () => {
-    const { project, unit, notes } = get()
-    saveLocalParts({ project, unit, notes })
+    const { project, unit, notes, edging } = get()
+    saveLocalParts({ project, unit, notes, edging })
   }
   const change = (patch: Partial<PartsState>) => {
     set(patch)
@@ -89,6 +93,7 @@ export const usePartsStore = create<PartsState>((set, get) => {
     project: start.project,
     unit: start.unit,
     notes: start.notes,
+    edging: start.edging ?? {},
     mmDecimals: 1,
     arming: null,
     refusal: null,
@@ -97,6 +102,7 @@ export const usePartsStore = create<PartsState>((set, get) => {
     setUnit: (unit) => change({ unit }),
     setMmDecimals: (mmDecimals) => change({ mmDecimals }),
     setNote: (letter, text) => change({ notes: { ...get().notes, [letter]: text } }),
+    setEdging: (letter, code) => change({ edging: { ...get().edging, [letter]: code } }),
 
     patchPart: (id, patch) =>
       patchProject({ parts: get().project.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)) }),
@@ -171,9 +177,9 @@ export const usePartsStore = create<PartsState>((set, get) => {
 
     unjoin: (id) => patchProject({ joints: removeJoint(get().project.joints, id) }),
 
-    replace: (project, unit, notes) => change({ project, unit, notes, arming: null, refusal: null }),
+    replace: (project, unit, notes, edging = {}) => change({ project, unit, notes, edging, arming: null, refusal: null }),
 
-    reset: () => change({ project: emptyPartsProject(), notes: {}, arming: null, refusal: null }),
+    reset: () => change({ project: emptyPartsProject(), notes: {}, edging: {}, arming: null, refusal: null }),
   }
 })
 

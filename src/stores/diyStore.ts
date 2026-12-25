@@ -14,6 +14,7 @@ import { STOCK, findStock, type Stock } from '../lib/materials'
 import { loadLocal, saveLocal } from '../lib/storage'
 import { readShareFromUrl } from '../lib/share'
 import type { Template } from '../lib/templates'
+import type { Edging, EdgingCode } from '../lib/edging'
 import type { Unit } from '../lib/units'
 
 /**
@@ -43,6 +44,8 @@ export interface DiyState {
   mmDecimals: 0 | 1
   /** Free text per piece-type letter, printed in the Notes column. */
   notes: Record<string, string>
+  /** Banded edges by piece letter. */
+  edging: Edging
   /** Selected stock id, or 'custom' when the thickness was typed by hand. */
   stockId: string
   /** Piece under the pointer — drives the two-way highlight. */
@@ -61,6 +64,7 @@ export interface DiyState {
   setUnit: (unit: Unit) => void
   setMmDecimals: (dp: 0 | 1) => void
   setNote: (letter: string, text: string) => void
+  setEdging: (letter: string, code: EdgingCode) => void
   setHover: (panel: PanelId | null) => void
   setAdvanced: (advanced: boolean) => void
 
@@ -70,7 +74,7 @@ export interface DiyState {
   movePanel: (panel: PanelId, index: number) => void
   applyOrder: (order: PanelId[]) => void
 
-  replace: (design: Design, unit: Unit, notes: Record<string, string>) => void
+  replace: (design: Design, unit: Unit, notes: Record<string, string>, edging?: Edging) => void
   /** Start from a landing-page template. A starting design and nothing else. */
   applyTemplate: (template: Template) => void
   reset: () => void
@@ -82,7 +86,7 @@ function stockIdFor(design: Design): string {
   return hit ? hit.id : 'custom'
 }
 
-function initial(): { design: Design; unit: Unit; notes: Record<string, string>; origin: DesignOrigin } {
+function initial(): { design: Design; unit: Unit; notes: Record<string, string>; edging?: Edging; origin: DesignOrigin } {
   // A link beats local storage: somebody who followed a shared design wants the
   // design in the link, not whatever they were drawing last week.
   const shared = typeof window === 'undefined' ? null : readShareFromUrl()
@@ -95,8 +99,8 @@ function initial(): { design: Design; unit: Unit; notes: Record<string, string>;
 export const useDiyStore = create<DiyState>((set, get) => {
   const start = initial()
   const persist = () => {
-    const { design, unit, notes } = get()
-    saveLocal({ design, unit, notes })
+    const { design, unit, notes, edging } = get()
+    saveLocal({ design, unit, notes, edging })
   }
   const change = (patch: Partial<DiyState>) => {
     set(patch)
@@ -108,6 +112,7 @@ export const useDiyStore = create<DiyState>((set, get) => {
     design: start.design,
     unit: start.unit,
     notes: start.notes,
+    edging: start.edging ?? {},
     mmDecimals: 1,
     stockId: stockIdFor(start.design),
     hover: null,
@@ -142,6 +147,7 @@ export const useDiyStore = create<DiyState>((set, get) => {
     setUnit: (unit) => change({ unit }),
     setMmDecimals: (mmDecimals) => change({ mmDecimals }),
     setNote: (letter, text) => change({ notes: { ...get().notes, [letter]: text } }),
+    setEdging: (letter, code) => change({ edging: { ...get().edging, [letter]: code } }),
     setHover: (hover) => set({ hover }),
     setAdvanced: (advanced) => set({ advanced }),
 
@@ -161,7 +167,7 @@ export const useDiyStore = create<DiyState>((set, get) => {
     movePanel: (panel, index) => patchDesign({ order: moveTo(get().design.order, panel, index) }),
     applyOrder: (order) => patchDesign({ order: [...order] }),
 
-    replace: (design, unit, notes) => change({ design, unit, notes, stockId: stockIdFor(design) }),
+    replace: (design, unit, notes, edging = {}) => change({ design, unit, notes, edging, stockId: stockIdFor(design) }),
 
     // Applying a template is `replace` with the template's own design copied,
     // and it deliberately does nothing else. No template id is recorded and
@@ -176,12 +182,12 @@ export const useDiyStore = create<DiyState>((set, get) => {
         present: { ...template.design.present },
         order: [...template.design.order],
       }
-      change({ design, notes: {}, stockId: stockIdFor(design) })
+      change({ design, notes: {}, edging: {}, stockId: stockIdFor(design) })
     },
 
     reset: () => {
       const design = emptyDesign()
-      change({ design: { ...design, order: [...DEFAULT_ORDER] }, notes: {}, stockId: stockIdFor(design) })
+      change({ design: { ...design, order: [...DEFAULT_ORDER] }, notes: {}, edging: {}, stockId: stockIdFor(design) })
     },
   }
 })

@@ -77,6 +77,12 @@ export default function App() {
         <ReplaceDialog
           name={asking.name}
           size={asking.size}
+          onKeep={() => {
+            if (!asking.keep()) return false
+            stopAsking()
+            asking.go()
+            return true
+          }}
           onReplace={() => {
             stopAsking()
             asking.go()

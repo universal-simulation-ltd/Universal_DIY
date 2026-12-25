@@ -11,6 +11,7 @@
 //   * the URL hash (share.ts), for sending one to somebody.
 // ---------------------------------------------------------------------------
 
+import { sanitiseEdging, type Edging } from './edging'
 import { SHEETS } from './materials'
 import { DEFAULT_KERF, DEFAULT_TRIM, type Offcut } from './nest'
 import { PANEL_IDS, isValidOrder, type Design, type PanelId } from './panels'
@@ -31,12 +32,16 @@ export interface ProjectFile {
   unit: Unit
   design: Design
   notes: Record<string, string>
+  /** Banded edges by piece letter; absent when there are none. */
+  edging?: Edging
 }
 
 export interface Persisted {
   design: Design
   unit: Unit
   notes: Record<string, string>
+  /** Banded edges by piece letter; absent when there are none. */
+  edging?: Edging
 }
 
 /**
@@ -81,6 +86,7 @@ export function loadLocal(): Persisted | null {
       design,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
       notes: isNotes(parsed.notes) ? parsed.notes : {},
+      ...withEdging(parsed.edging),
     }
   } catch {
     return null
@@ -95,6 +101,12 @@ export function saveLocal(state: Persisted): void {
   }
 }
 
+/** `{ edging }` when any edge is banded, else nothing, so older shapes are unchanged. */
+function withEdging(input: unknown): { edging?: Edging } {
+  const edging = sanitiseEdging(input)
+  return Object.keys(edging).length ? { edging } : {}
+}
+
 function isNotes(v: unknown): v is Record<string, string> {
   return Boolean(v) && typeof v === 'object' && Object.values(v as object).every((s) => typeof s === 'string')
 }
@@ -107,6 +119,7 @@ export function toProjectFile(state: Persisted): ProjectFile {
     unit: state.unit,
     design: state.design,
     notes: state.notes,
+    ...withEdging(state.edging),
   }
 }
 
@@ -120,6 +133,7 @@ export function fromProjectFile(json: string): Persisted | null {
       design,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
       notes: isNotes(parsed.notes) ? parsed.notes : {},
+      ...withEdging(parsed.edging),
     }
   } catch {
     return null
@@ -139,12 +153,16 @@ export interface PartsFile {
   unit: Unit
   project: PartsProject
   notes: Record<string, string>
+  /** Banded edges by piece letter; absent when there are none. */
+  edging?: Edging
 }
 
 export interface PersistedParts {
   project: PartsProject
   unit: Unit
   notes: Record<string, string>
+  /** Banded edges by piece letter; absent when there are none. */
+  edging?: Edging
 }
 
 /**
@@ -220,6 +238,7 @@ export function loadLocalParts(): PersistedParts | null {
       project,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
       notes: isNotes(parsed.notes) ? parsed.notes : {},
+      ...withEdging(parsed.edging),
     }
   } catch {
     return null
@@ -243,6 +262,7 @@ export function toPartsFile(state: PersistedParts): PartsFile {
     unit: state.unit,
     project: state.project,
     notes: state.notes,
+    ...withEdging(state.edging),
   }
 }
 
@@ -256,6 +276,7 @@ export function fromPartsFile(json: string): PersistedParts | null {
       project,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
       notes: isNotes(parsed.notes) ? parsed.notes : {},
+      ...withEdging(parsed.edging),
     }
   } catch {
     return null
@@ -280,6 +301,9 @@ export interface SawSettings {
   trim: number
   /** Stock already on your rack. Yours, not the project's — same argument. */
   offcuts: Offcut[]
+  /** The sheet used when `sheetId` is 'custom', mm. */
+  customW: number
+  customH: number
 }
 
 export const DEFAULT_SAW: SawSettings = {
@@ -287,7 +311,13 @@ export const DEFAULT_SAW: SawSettings = {
   kerf: DEFAULT_KERF,
   trim: DEFAULT_TRIM,
   offcuts: [],
+  customW: 2440,
+  customH: 1220,
 }
+
+export const CUSTOM_SHEET = 'custom'
+/** A side of your own sheet, kept above zero and below 20 m. */
+export const sheetSide = (mm: number) => Math.max(1, Math.min(20000, mm))
 
 /** Clamp rather than reject: a silly kerf should not lose the other two fields. */
 export function sanitiseSaw(input: unknown): SawSettings {
@@ -307,7 +337,9 @@ export function sanitiseSaw(input: unknown): SawSettings {
   }
 
   return {
-    sheetId: SHEETS.some((s) => s.id === raw.sheetId) ? (raw.sheetId as string) : DEFAULT_SAW.sheetId,
+    sheetId: raw.sheetId === CUSTOM_SHEET || SHEETS.some((s) => s.id === raw.sheetId) ? (raw.sheetId as string) : DEFAULT_SAW.sheetId,
+    customW: sheetSide(number(raw.customW, DEFAULT_SAW.customW, 20000)),
+    customH: sheetSide(number(raw.customH, DEFAULT_SAW.customH, 20000)),
     kerf: number(raw.kerf, DEFAULT_SAW.kerf, 50),
     trim: number(raw.trim, DEFAULT_SAW.trim, 200),
     offcuts,

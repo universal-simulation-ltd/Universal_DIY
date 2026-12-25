@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { isOwnParts, isOwnWork } from '../lib/ownWork'
+import { isOnShelf, keepOnShelf, type ShelfWork } from '../lib/shelf'
 import { loadLocal, loadLocalParts } from '../lib/storage'
 import { sizeText } from '../lib/units'
 import { useDiyStore } from './diyStore'
@@ -11,6 +12,8 @@ interface Asking {
   /** Shown in brackets, so somebody can tell which design it is. */
   size: string
   go: () => void
+  /** Keep a copy of everything that would go; false if the browser would not. */
+  keep: () => boolean
 }
 
 /**
@@ -23,27 +26,35 @@ export const useReplaceStore = create<{ asking: Asking | null; close: () => void
   close: () => set({ asking: null }),
 }))
 
+const keepAll = (losing: ShelfWork[]) => () => losing.map((work) => keepOnShelf(work)).every(Boolean)
+
 /** Run `go`, asking first if it would lose a box somebody has worked on. */
 export function beforeReplacingBox(go: () => void) {
-  const { design, notes, unit, mmDecimals } = useDiyStore.getState()
+  const { design, notes, edging, unit, mmDecimals } = useDiyStore.getState()
   // Both copies, because they can differ: another tab may have saved a
   // different box since this page loaded, and a full browser store leaves the
-  // latest edits on screen only. The saved one is named first.
-  const losing = [loadLocal(), { design, notes }]
-    .find((copy) => copy !== null && isOwnWork(copy.design, copy.notes))?.design
-  if (!losing) return go()
+  // latest edits on screen only. The saved one is named first. A copy already
+  // in My designs would not be lost.
+  const losing = [loadLocal(), { design, notes, edging, unit }]
+    .flatMap((data) => (data ? [{ kind: 'box' as const, data }] : []))
+    .filter((work) => isOwnWork(work.data.design, work.data.notes, work.data.edging) && !isOnShelf(work))
+  const first = losing[0]?.data.design
+  if (!first) return go()
   useReplaceStore.setState({
-    asking: { name: losing.name || 'your box', size: sizeText(losing, unit, mmDecimals), go },
+    asking: { name: first.name || 'your box', size: sizeText(first, unit, mmDecimals), go, keep: keepAll(losing) },
   })
 }
 
 /** The same for the parts list, which is kept separately from the box. */
 export function beforeReplacingParts(go: () => void) {
-  const losing = [loadLocalParts(), usePartsStore.getState()]
-    .find((copy) => copy !== null && isOwnParts(copy.project, copy.notes))?.project
-  if (!losing) return go()
-  const n = losing.parts.length
+  const { project, notes, edging, unit } = usePartsStore.getState()
+  const losing = [loadLocalParts(), { project, notes, edging, unit }]
+    .flatMap((data) => (data ? [{ kind: 'parts' as const, data }] : []))
+    .filter((work) => isOwnParts(work.data.project, work.data.notes, work.data.edging) && !isOnShelf(work))
+  const first = losing[0]?.data.project
+  if (!first) return go()
+  const n = first.parts.length
   useReplaceStore.setState({
-    asking: { name: losing.name || 'your parts list', size: `${n} ${n === 1 ? 'piece' : 'pieces'}`, go },
+    asking: { name: first.name || 'your parts list', size: `${n} ${n === 1 ? 'piece' : 'pieces'}`, go, keep: keepAll(losing) },
   })
 }
