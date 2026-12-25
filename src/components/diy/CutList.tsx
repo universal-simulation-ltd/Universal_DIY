@@ -1,4 +1,7 @@
-import { AXIS_LABEL, type Cutlist, type Design } from '../../lib/panels'
+import { useState } from 'react'
+import { AXIS_LABEL, type Cutlist, type Design, type PanelId } from '../../lib/panels'
+import { boxRows } from '../../lib/pieces'
+import PieceNotice from '../PieceNotice'
 import { areaM2, formatLength } from '../../lib/units'
 import { edgingLength } from '../../lib/edging'
 import EdgingCell from '../EdgingCell'
@@ -23,18 +26,23 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
   const setNote = useDiyStore((s) => s.setNote)
   const edging = useDiyStore((s) => s.edging)
   const setEdging = useDiyStore((s) => s.setEdging)
-  const banding = edgingLength(cutlist.types, edging)
+  const notice = useDiyStore((s) => s.notice)
+  const setNotice = useDiyStore((s) => s.setNotice)
+  // The row being typed in, which must not merge with another under the cursor.
+  const [holding, setHolding] = useState<string[]>([])
+  const rows = boxRows(cutlist, notes, edging, holding)
+  const banding = edgingLength(rows.types, rows.edging)
   const hover = useDiyStore((s) => s.hover)
   const setHover = useDiyStore((s) => s.setHover)
 
   const fmt = (mm: number) => formatLength(mm, { unit, mmDecimals })
-  const panelOf = (letter: string) => cutlist.pieces.find((p) => p.typeLetter === letter)?.panel ?? null
 
   // The record that goes to the saw: the suite's Key box (BRANDING.md →
   // Boxes, C), its tab naming it and how many pieces it holds. On paper the
   // tab goes (index.css → print): the sheet is the card there.
   return (
     <section className="print-sheet u-box u-box--key px-4 pb-4 pt-6 sm:px-5 sm:pb-5 sm:pt-7">
+      <PieceNotice text={notice} onClose={() => setNotice(null)} />
       <span className="u-box__key">Cut list · {cutlist.pieces.length} {cutlist.pieces.length === 1 ? 'piece' : 'pieces'}</span>
       <header className="mb-4">
         <h2 className="text-base font-semibold text-slate-900">
@@ -88,15 +96,17 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
             </tr>
           </thead>
           <tbody>
-            {cutlist.types.map((type) => {
-              const panel = panelOf(type.letter)
+            {rows.types.map((type) => {
+              const panel = type.keys[0] as PanelId
+              const split = rows.types.filter((r) => r.letter === type.letter).length > 1
+              const who = split ? `${type.letter}, ${type.part}` : type.letter
               return (
                 <tr
-                  key={type.letter}
-                  onMouseEnter={() => panel && setHover(panel)}
+                  key={type.id}
+                  onMouseEnter={() => setHover(panel)}
                   onMouseLeave={() => setHover(null)}
                   className={`border-b border-slate-200 align-top ${
-                    panel && hover === panel ? 'bg-amber-50' : ''
+                    hover === panel ? 'bg-amber-50' : ''
                   }`}
                 >
                   <td className="py-2 pr-2 whitespace-nowrap">
@@ -114,17 +124,19 @@ export default function CutList({ design, cutlist }: { design: Design; cutlist: 
                   <td className="py-2 pr-2 text-slate-700 whitespace-nowrap">{type.grain}</td>
                   <td className="py-2 pr-2 text-slate-700">{design.material}</td>
                   <td className="py-2 pr-2 text-slate-700">Out</td>
-                  <EdgingCell letter={type.letter} value={edging[type.letter]} onChange={(code) => setEdging(type.letter, code)} />
+                  <EdgingCell letter={who} value={rows.edging[type.id]} onChange={(code) => setEdging(type.keys, code)} />
                   <td className="py-2">
                     <input
                       type="text"
-                      value={notes[type.letter] ?? ''}
-                      onChange={(e) => setNote(type.letter, e.target.value)}
+                      value={rows.notes[type.id] ?? ''}
+                      onChange={(e) => setNote(type.keys, e.target.value)}
+                      onFocus={() => setHolding(type.keys)}
+                      onBlur={() => setHolding([])}
                       placeholder="…"
-                      aria-label={`Note for piece ${type.letter}`}
+                      aria-label={`Note for piece ${who}`}
                       className="no-print w-full min-w-[6rem] rounded border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-800 outline-none focus:border-amber-500"
                     />
-                    <span className="print-only text-xs">{notes[type.letter] ?? ''}</span>
+                    <span className="print-only text-xs">{rows.notes[type.id] ?? ''}</span>
                   </td>
                 </tr>
               )

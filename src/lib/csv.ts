@@ -37,13 +37,14 @@ export function csvNumber(mm: number): string {
  * cannot tell which page the file came from, and should not have to.
  */
 export function toCsv(
-  types: PieceType[],
+  /** A row with an `id` has its note and banding under that, else under its letter. */
+  types: Array<PieceType & { id?: string }>,
   material: string,
   notes: Record<string, string> = {},
   edging: Edging = {},
 ): string {
   // Added at the end, and only when an edge is banded, so the import columns stay put.
-  const banded = types.some((t) => edging[t.letter])
+  const banded = types.some((t) => edging[t.id ?? t.letter])
   const rows = [[...CSV_COLUMNS, ...(banded ? ['Edging'] : [])].join(',')]
   for (const t of types) {
     rows.push([
@@ -53,8 +54,8 @@ export function toCsv(
       cell(t.letter),
       cell(t.material ?? material),
       cell(t.grain),
-      cell(notes[t.letter] ?? ''),
-      ...(banded ? [cell(edging[t.letter] ? edgingLabel(edging[t.letter]) : '')] : []),
+      cell(notes[t.id ?? t.letter] ?? ''),
+      ...(banded ? [cell(edging[t.id ?? t.letter] ? edgingLabel(edging[t.id ?? t.letter]) : '')] : []),
     ].join(','))
   }
   // Trailing newline: spreadsheets and `wc -l` both expect one, and importers

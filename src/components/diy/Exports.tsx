@@ -5,7 +5,8 @@ import { estimateSheets } from '../../lib/materials'
 import { buildShareUrl } from '../../lib/share'
 import { downloadJson, fromProjectFile, toProjectFile } from '../../lib/storage'
 import type { Cutlist, Design } from '../../lib/panels'
-import { useDiyStore } from '../../stores/diyStore'
+import { boxRows } from '../../lib/pieces'
+import { UNMATCHED, useDiyStore } from '../../stores/diyStore'
 import { beforeReplacingBox } from '../../stores/replaceStore'
 import { useSheet } from '../../stores/sheetStore'
 import KeepButton from '../KeepButton'
@@ -34,7 +35,10 @@ export default function Exports({ design, cutlist }: { design: Design; cutlist: 
     const loaded = fromProjectFile(await file.text())
     if (!loaded) return setLoadError('That is not a Universal DIY project file, or it has been damaged.')
     setLoadError('')
-    beforeReplacingBox(() => replace(loaded.design, loaded.unit, loaded.notes, loaded.edging))
+    beforeReplacingBox(() => {
+      replace(loaded.design, loaded.unit, loaded.notes, loaded.edging)
+      if (loaded.lost) useDiyStore.getState().setNotice(UNMATCHED)
+    })
   }
 
   const stem = safeFilename(design.name)
@@ -64,7 +68,10 @@ export default function Exports({ design, cutlist }: { design: Design; cutlist: 
         <button
           type="button"
           data-testid="download-csv"
-          onClick={() => downloadCsv(toCsv(cutlist.types, design.material, notes, edging), `${stem}-cutlist.csv`)}
+          onClick={() => {
+            const rows = boxRows(cutlist, notes, edging)
+            downloadCsv(toCsv(rows.types, design.material, rows.notes, rows.edging), `${stem}-cutlist.csv`)
+          }}
           className={btnSecondary}
         >
           Download CSV

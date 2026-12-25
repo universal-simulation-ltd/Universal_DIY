@@ -3,7 +3,7 @@ import { CONTAINER } from '../../lib/layout'
 import { navigate } from '../../lib/route'
 import { loadShelf, saveShelf, type ShelfEntry } from '../../lib/shelf'
 import { sizeText } from '../../lib/units'
-import { useDiyStore } from '../../stores/diyStore'
+import { UNMATCHED, useDiyStore } from '../../stores/diyStore'
 import { usePartsStore } from '../../stores/partsStore'
 import { beforeReplacingBox, beforeReplacingParts } from '../../stores/replaceStore'
 import { btnQuietSm, btnSecondarySm } from '../ui'
@@ -29,12 +29,14 @@ export default function MyDesigns() {
       const { design, unit, notes, edging } = e.data
       beforeReplacingBox(() => {
         useDiyStore.getState().replace(design, unit, notes, edging)
+        if (e.data.lost) useDiyStore.getState().setNotice(UNMATCHED)
         navigate('cutlist')
       })
     } else {
       const { project, unit, notes, edging } = e.data
       beforeReplacingParts(() => {
         usePartsStore.getState().replace(project, unit, notes, edging)
+        if (e.data.lost) usePartsStore.getState().setNotice(UNMATCHED)
         navigate('parts')
       })
     }

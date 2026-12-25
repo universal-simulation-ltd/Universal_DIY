@@ -1,5 +1,8 @@
 // Edge banding: which edges of each cut size get tape or a lipping. It changes
 // no cut size; it is carried on the cut list, and its total length is counted.
+//
+// Notes and banding belong to a PIECE (a box's panel, a part's own id), never to
+// its letter: letters move when sizes change.
 
 /** `l` length edges and `w` width edges banded, as a short code. '' is none. */
 export const EDGING = {
@@ -15,8 +18,15 @@ export const EDGING = {
 } as const
 
 export type EdgingCode = keyof typeof EDGING
-/** By piece letter, like the notes. */
+/** By piece: a box's panel id, or a part's id. */
 export type Edging = Record<string, EdgingCode>
+
+const SWAPPED: Record<EdgingCode, EdgingCode> = {
+  '': '', '1L': '1W', '2L': '2W', '1W': '1L', '2W': '2L', '1L1W': '1L1W', '2L1W': '1L2W', '1L2W': '2L1W', '2L2W': '2L2W',
+}
+
+/** The same edges when "length" and "width" trade places. */
+export const swapCode = (code: EdgingCode): EdgingCode => SWAPPED[code]
 
 /** Keep only codes this app knows: a file or storage cannot put anything else in. */
 export function sanitiseEdging(input: unknown): Edging {
@@ -36,11 +46,11 @@ export function edgingLabel(code: EdgingCode | undefined): string {
 
 /** The length of banding the whole list needs, in mm. */
 export function edgingLength(
-  types: ReadonlyArray<{ letter: string; length: number; width: number; qty: number }>,
+  types: ReadonlyArray<{ letter: string; id?: string; length: number; width: number; qty: number }>,
   edging: Edging,
 ): number {
   return types.reduce((sum, t) => {
-    const { l, w } = EDGING[edging[t.letter] ?? '']
+    const { l, w } = EDGING[edging[t.id ?? t.letter] ?? '']
     return sum + t.qty * (l * t.length + w * t.width)
   }, 0)
 }

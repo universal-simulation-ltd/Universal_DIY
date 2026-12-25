@@ -5,6 +5,8 @@ import { estimateSheets } from '../../lib/materials'
 import { type PartsCutlist, type PartsProject } from '../../lib/parts'
 import { downloadJson, fromPartsFile, toPartsFile } from '../../lib/storage'
 import { areaM2 } from '../../lib/units'
+import { partRows } from '../../lib/pieces'
+import { UNMATCHED } from '../../stores/diyStore'
 import { usePartsStore } from '../../stores/partsStore'
 import { beforeReplacingParts } from '../../stores/replaceStore'
 import { useSheet } from '../../stores/sheetStore'
@@ -46,7 +48,10 @@ export default function PartsExports({ project, cutlist }: { project: PartsProje
       return setLoadError('That is not a Universal DIY parts list, or it has been damaged. A saved box is a different file — open that on the box page.')
     }
     setLoadError('')
-    beforeReplacingParts(() => replace(loaded.project, loaded.unit, loaded.notes, loaded.edging))
+    beforeReplacingParts(() => {
+      replace(loaded.project, loaded.unit, loaded.notes, loaded.edging)
+      if (loaded.lost) usePartsStore.getState().setNotice(UNMATCHED)
+    })
   }
 
   const stem = safeFilename(project.name, 'cut')
@@ -79,7 +84,7 @@ export default function PartsExports({ project, cutlist }: { project: PartsProje
         <button
           type="button"
           data-testid="download-parts-csv"
-          onClick={() => downloadCsv(toCsv(cutlist.types, '', notes, edging), `${stem}-cutlist.csv`)}
+          onClick={() => downloadCsv(toCsv(partRows(cutlist.types, cutlist.pieces), '', notes, edging), `${stem}-cutlist.csv`)}
           className={btnSecondary}
         >
           Download CSV

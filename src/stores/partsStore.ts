@@ -19,6 +19,7 @@ import {
 import { loadLocalParts, saveLocalParts } from '../lib/storage'
 import type { Edging, EdgingCode } from '../lib/edging'
 import type { Unit } from '../lib/units'
+import { UNMATCHED } from './diyStore'
 
 /**
  * State for the free parts list.
@@ -37,9 +38,9 @@ export interface PartsState {
   project: PartsProject
   unit: Unit
   mmDecimals: 0 | 1
-  /** Free text per piece letter, printed in the Notes column. */
+  /** Free text per part id, printed in the Notes column. */
   notes: Record<string, string>
-  /** Banded edges by piece letter. */
+  /** Banded edges by part id. */
   edging: Edging
   /**
    * The end waiting for a partner, or null. The whole join interaction is this
@@ -52,8 +53,11 @@ export interface PartsState {
   setName: (name: string) => void
   setUnit: (unit: Unit) => void
   setMmDecimals: (dp: 0 | 1) => void
-  setNote: (letter: string, text: string) => void
-  setEdging: (letter: string, code: EdgingCode) => void
+  setNote: (partId: string, text: string) => void
+  setEdging: (partId: string, code: EdgingCode) => void
+  /** Something to tell the person, such as what was removed; null once put away. */
+  notice: string | null
+  setNotice: (notice: string | null) => void
 
   patchPart: (id: string, patch: Partial<Part>) => void
   addPart: () => void
@@ -70,7 +74,7 @@ export interface PartsState {
   reset: () => void
 }
 
-function initial(): { project: PartsProject; unit: Unit; notes: Record<string, string>; edging?: Edging } {
+function initial(): { project: PartsProject; unit: Unit; notes: Record<string, string>; edging?: Edging; lost?: boolean } {
   const local = typeof window === 'undefined' ? null : loadLocalParts()
   if (local) return local
   return { project: emptyPartsProject(), unit: 'mm', notes: {} }
@@ -97,12 +101,14 @@ export const usePartsStore = create<PartsState>((set, get) => {
     mmDecimals: 1,
     arming: null,
     refusal: null,
+    notice: start.lost ? UNMATCHED : null,
+    setNotice: (notice) => set({ notice }),
 
     setName: (name) => patchProject({ name }),
     setUnit: (unit) => change({ unit }),
     setMmDecimals: (mmDecimals) => change({ mmDecimals }),
-    setNote: (letter, text) => change({ notes: { ...get().notes, [letter]: text } }),
-    setEdging: (letter, code) => change({ edging: { ...get().edging, [letter]: code } }),
+    setNote: (partId, text) => change({ notes: { ...get().notes, [partId]: text } }),
+    setEdging: (partId, code) => change({ edging: { ...get().edging, [partId]: code } }),
 
     patchPart: (id, patch) =>
       patchProject({ parts: get().project.parts.map((p) => (p.id === id ? { ...p, ...patch } : p)) }),
@@ -122,7 +128,17 @@ export const usePartsStore = create<PartsState>((set, get) => {
     },
 
     deletePart: (id) => {
-      const next = removePart(get().project, id)
+      const { notes, edging, project } = get()
+      // Ids are handed out again, so what was written about this part must go with it.
+      if (notes[id]?.trim() || edging[id]) {
+        const rest = { notes: { ...notes }, edging: { ...edging } }
+        delete rest.notes[id]
+        delete rest.edging[id]
+        const what = [notes[id]?.trim() && 'note', edging[id] && 'edge banding'].filter(Boolean).join(' and ')
+        const name = project.parts.find((p) => p.id === id)?.name.trim() || 'That piece'
+        change({ ...rest, notice: `${name} was removed, along with its ${what}.` })
+      }
+      const next = removePart(project, id)
       const arming = get().arming
       change({
         project: next,
@@ -177,9 +193,9 @@ export const usePartsStore = create<PartsState>((set, get) => {
 
     unjoin: (id) => patchProject({ joints: removeJoint(get().project.joints, id) }),
 
-    replace: (project, unit, notes, edging = {}) => change({ project, unit, notes, edging, arming: null, refusal: null }),
+    replace: (project, unit, notes, edging = {}) => change({ project, unit, notes, edging, notice: null, arming: null, refusal: null }),
 
-    reset: () => change({ project: emptyPartsProject(), notes: {}, edging: {}, arming: null, refusal: null }),
+    reset: () => change({ project: emptyPartsProject(), notes: {}, edging: {}, notice: null, arming: null, refusal: null }),
   }
 })
 

@@ -2,6 +2,8 @@ import { UNGROUPED, type PartsCutlist, type PartsProject } from '../../lib/parts
 import { areaM2, formatLength } from '../../lib/units'
 import { edgingLength } from '../../lib/edging'
 import EdgingCell from '../EdgingCell'
+import PieceNotice from '../PieceNotice'
+import { partRows } from '../../lib/pieces'
 import { usePartsStore } from '../../stores/partsStore'
 
 /**
@@ -23,7 +25,9 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
   const setNote = usePartsStore((s) => s.setNote)
   const edging = usePartsStore((s) => s.edging)
   const setEdging = usePartsStore((s) => s.setEdging)
-  const banding = edgingLength(cutlist.types, edging)
+  const banding = edgingLength(partRows(cutlist.types, cutlist.pieces), edging)
+  const notice = usePartsStore((s) => s.notice)
+  const setNotice = usePartsStore((s) => s.setNotice)
 
   const fmt = (mm: number) => formatLength(mm, { unit, mmDecimals })
   const pieceOf = (letter: string) => cutlist.pieces.find((p) => p.typeLetter === letter)
@@ -34,6 +38,7 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
   // Boxes, C), as on the box page. On paper the tab goes (index.css → print).
   return (
     <section className="print-sheet u-box u-box--key px-4 pb-4 pt-6 sm:px-5 sm:pb-5 sm:pt-7">
+      <PieceNotice text={notice} onClose={() => setNotice(null)} />
       <span className="u-box__key">Cut list · {pieceCount} {pieceCount === 1 ? 'piece' : 'pieces'}</span>
       <header className="mb-4">
         <h2 className="text-base font-semibold text-slate-900">
@@ -108,9 +113,10 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
               <tbody>
                 {group.types.map((type) => {
                   const piece = pieceOf(type.letter)
+                  const id = piece!.id
                   const lost = (piece?.lost.start ?? 0) + (piece?.lost.end ?? 0)
                   return (
-                    <tr key={type.letter} className="border-b border-slate-200 align-top">
+                    <tr key={id} className="border-b border-slate-200 align-top">
                       <td className="py-2 pr-2 whitespace-nowrap">
                         {type.labels.map((l) => (
                           <span key={l} className="tnum mr-1.5 inline-block text-slate-600">☐ {l}</span>
@@ -134,17 +140,17 @@ export default function PartsCutList({ project, cutlist }: { project: PartsProje
                       <td className="tnum py-2 pr-2 text-slate-700">{fmt(type.thickness)}</td>
                       <td className="py-2 pr-2 whitespace-nowrap text-slate-700">{type.grain}</td>
                       <td className="py-2 pr-2 text-slate-700">{type.material}</td>
-                      <EdgingCell letter={type.letter} value={edging[type.letter]} onChange={(code) => setEdging(type.letter, code)} />
+                      <EdgingCell letter={type.letter} value={edging[id]} onChange={(code) => setEdging(id, code)} />
                       <td className="py-2">
                         <input
                           type="text"
-                          value={notes[type.letter] ?? ''}
-                          onChange={(e) => setNote(type.letter, e.target.value)}
+                          value={notes[id] ?? ''}
+                          onChange={(e) => setNote(id, e.target.value)}
                           placeholder="…"
                           aria-label={`Note for piece ${type.letter}`}
                           className="no-print w-full min-w-[6rem] rounded border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-800 outline-none focus:border-amber-500"
                         />
-                        <span className="print-only text-xs">{notes[type.letter] ?? ''}</span>
+                        <span className="print-only text-xs">{notes[id] ?? ''}</span>
                       </td>
                     </tr>
                   )

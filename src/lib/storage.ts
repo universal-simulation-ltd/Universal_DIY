@@ -13,6 +13,7 @@
 
 import { sanitiseEdging, type Edging } from './edging'
 import { SHEETS } from './materials'
+import { moveBoxLetters, movePartLetters, type Moved } from './pieces'
 import { DEFAULT_KERF, DEFAULT_TRIM, type Offcut } from './nest'
 import { PANEL_IDS, isValidOrder, type Design, type PanelId } from './panels'
 import { END_IDS, type Joint, type Part, type PartsProject } from './parts'
@@ -31,17 +32,24 @@ export interface ProjectFile {
   savedAt: string
   unit: Unit
   design: Design
-  notes: Record<string, string>
-  /** Banded edges by piece letter; absent when there are none. */
+  /** By piece: panel id for a box, part id for a parts list. */
+  pieceNotes: Record<string, string>
+  pieceEdging?: Edging
+  /** Banded edges by piece; absent when there are none. */
   edging?: Edging
+  /** Set on reading a file from before pieces had keys, when something had no piece to go to. */
+  lost?: boolean
 }
 
 export interface Persisted {
   design: Design
   unit: Unit
+  /** By piece: panel id for a box, part id for a parts list. */
   notes: Record<string, string>
-  /** Banded edges by piece letter; absent when there are none. */
+  /** Banded edges by piece; absent when there are none. */
   edging?: Edging
+  /** Set on reading a file from before pieces had keys, when something had no piece to go to. */
+  lost?: boolean
 }
 
 /**
@@ -85,8 +93,7 @@ export function loadLocal(): Persisted | null {
     return {
       design,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
-      notes: isNotes(parsed.notes) ? parsed.notes : {},
-      ...withEdging(parsed.edging),
+      ...annotations(parsed, (n, e) => moveBoxLetters(design, n, e)),
     }
   } catch {
     return null
@@ -95,16 +102,32 @@ export function loadLocal(): Persisted | null {
 
 export function saveLocal(state: Persisted): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state))
+    const { design, unit } = state
+    localStorage.setItem(KEY, JSON.stringify({ design, unit, ...stored(state) }))
   } catch {
     // Private-browsing quota failures are not worth interrupting a cut list for.
   }
 }
 
-/** `{ edging }` when any edge is banded, else nothing, so older shapes are unchanged. */
-function withEdging(input: unknown): { edging?: Edging } {
-  const edging = sanitiseEdging(input)
-  return Object.keys(edging).length ? { edging } : {}
+/** How notes and banding are written: under names of their own, which say they are keyed by piece. */
+function stored(state: { notes: Record<string, string>; edging?: Edging }): { pieceNotes: Record<string, string>; pieceEdging?: Edging } {
+  const edging = sanitiseEdging(state.edging)
+  return { pieceNotes: state.notes, ...(Object.keys(edging).length ? { pieceEdging: edging } : {}) }
+}
+
+/** Read them back; anything written by letter is moved to its piece by `move`. */
+function annotations(
+  parsed: unknown,
+  move: (notes: Record<string, string>, edging: Edging) => Moved,
+): { notes: Record<string, string>; edging?: Edging; lost?: boolean } {
+  const raw = parsed as { notes?: unknown; edging?: unknown; pieceNotes?: unknown; pieceEdging?: unknown }
+  const byPiece = raw.pieceNotes !== undefined
+  const notesIn = byPiece ? raw.pieceNotes : raw.notes
+  let notes = isNotes(notesIn) ? notesIn : {}
+  let edging = sanitiseEdging(byPiece ? raw.pieceEdging : raw.edging)
+  let lost = false
+  if (!byPiece) ({ notes, edging, lost } = move(notes, edging))
+  return { notes, ...(Object.keys(edging).length ? { edging } : {}), ...(lost ? { lost } : {}) }
 }
 
 function isNotes(v: unknown): v is Record<string, string> {
@@ -118,8 +141,7 @@ export function toProjectFile(state: Persisted): ProjectFile {
     savedAt: new Date().toISOString(),
     unit: state.unit,
     design: state.design,
-    notes: state.notes,
-    ...withEdging(state.edging),
+    ...stored(state),
   }
 }
 
@@ -132,8 +154,7 @@ export function fromProjectFile(json: string): Persisted | null {
     return {
       design,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
-      notes: isNotes(parsed.notes) ? parsed.notes : {},
-      ...withEdging(parsed.edging),
+      ...annotations(parsed, (n, e) => moveBoxLetters(design, n, e)),
     }
   } catch {
     return null
@@ -152,17 +173,22 @@ export interface PartsFile {
   savedAt: string
   unit: Unit
   project: PartsProject
-  notes: Record<string, string>
-  /** Banded edges by piece letter; absent when there are none. */
-  edging?: Edging
+  /** By piece: panel id for a box, part id for a parts list. */
+  pieceNotes: Record<string, string>
+  pieceEdging?: Edging
+  /** Set on reading a file from before pieces had keys, when something had no piece to go to. */
+  lost?: boolean
 }
 
 export interface PersistedParts {
   project: PartsProject
   unit: Unit
+  /** By piece: panel id for a box, part id for a parts list. */
   notes: Record<string, string>
-  /** Banded edges by piece letter; absent when there are none. */
+  /** Banded edges by piece; absent when there are none. */
   edging?: Edging
+  /** Set on reading a file from before pieces had keys, when something had no piece to go to. */
+  lost?: boolean
 }
 
 /**
@@ -237,8 +263,7 @@ export function loadLocalParts(): PersistedParts | null {
     return {
       project,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
-      notes: isNotes(parsed.notes) ? parsed.notes : {},
-      ...withEdging(parsed.edging),
+      ...annotations(parsed, (n, e) => movePartLetters(project, n, e)),
     }
   } catch {
     return null
@@ -247,7 +272,8 @@ export function loadLocalParts(): PersistedParts | null {
 
 export function saveLocalParts(state: PersistedParts): void {
   try {
-    localStorage.setItem(PARTS_KEY, JSON.stringify(state))
+    const { project, unit } = state
+    localStorage.setItem(PARTS_KEY, JSON.stringify({ project, unit, ...stored(state) }))
   } catch {
     // Same as the box: a private-browsing quota failure is not worth
     // interrupting a cut list for.
@@ -261,8 +287,7 @@ export function toPartsFile(state: PersistedParts): PartsFile {
     savedAt: new Date().toISOString(),
     unit: state.unit,
     project: state.project,
-    notes: state.notes,
-    ...withEdging(state.edging),
+    ...stored(state),
   }
 }
 
@@ -275,8 +300,7 @@ export function fromPartsFile(json: string): PersistedParts | null {
     return {
       project,
       unit: (['mm', 'cm', 'in'] as const).includes(parsed.unit as Unit) ? (parsed.unit as Unit) : 'mm',
-      notes: isNotes(parsed.notes) ? parsed.notes : {},
-      ...withEdging(parsed.edging),
+      ...annotations(parsed, (n, e) => movePartLetters(project, n, e)),
     }
   } catch {
     return null

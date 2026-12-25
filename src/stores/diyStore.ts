@@ -4,6 +4,7 @@ import {
   computeCutlist,
   demote,
   emptyDesign,
+  PANEL_NAMES,
   moveTo,
   promote,
   type Cutlist,
@@ -15,6 +16,7 @@ import { loadLocal, saveLocal } from '../lib/storage'
 import { readShareFromUrl } from '../lib/share'
 import type { Template } from '../lib/templates'
 import type { Edging, EdgingCode } from '../lib/edging'
+import { panelCode } from '../lib/pieces'
 import type { Unit } from '../lib/units'
 
 /**
@@ -42,9 +44,9 @@ export interface DiyState {
   design: Design
   unit: Unit
   mmDecimals: 0 | 1
-  /** Free text per piece-type letter, printed in the Notes column. */
+  /** Free text per panel, printed in the Notes column. */
   notes: Record<string, string>
-  /** Banded edges by piece letter. */
+  /** Banded edges per panel, in the panel's own frame (lib/pieces.ts). */
   edging: Edging
   /** Selected stock id, or 'custom' when the thickness was typed by hand. */
   stockId: string
@@ -63,8 +65,12 @@ export interface DiyState {
   setGrained: (grained: boolean) => void
   setUnit: (unit: Unit) => void
   setMmDecimals: (dp: 0 | 1) => void
-  setNote: (letter: string, text: string) => void
-  setEdging: (letter: string, code: EdgingCode) => void
+  setNote: (panels: readonly string[], text: string) => void
+  /** `code` is as the row shows it: by each piece's length and width. */
+  setEdging: (panels: readonly string[], code: EdgingCode) => void
+  /** Something to tell the person, such as what was removed; null once put away. */
+  notice: string | null
+  setNotice: (notice: string | null) => void
   setHover: (panel: PanelId | null) => void
   setAdvanced: (advanced: boolean) => void
 
@@ -80,13 +86,15 @@ export interface DiyState {
   reset: () => void
 }
 
+export const UNMATCHED = 'Some earlier notes or edge banding could not be matched to a piece, and were left off.'
+
 /** Which stock entry (if any) the current thickness + material came from. */
 function stockIdFor(design: Design): string {
   const hit = STOCK.find((s) => s.mm === design.thickness && s.material === design.material)
   return hit ? hit.id : 'custom'
 }
 
-function initial(): { design: Design; unit: Unit; notes: Record<string, string>; edging?: Edging; origin: DesignOrigin } {
+function initial(): { design: Design; unit: Unit; notes: Record<string, string>; edging?: Edging; lost?: boolean; origin: DesignOrigin } {
   // A link beats local storage: somebody who followed a shared design wants the
   // design in the link, not whatever they were drawing last week.
   const shared = typeof window === 'undefined' ? null : readShareFromUrl()
@@ -146,13 +154,31 @@ export const useDiyStore = create<DiyState>((set, get) => {
     setGrained: (grained) => patchDesign({ grained }),
     setUnit: (unit) => change({ unit }),
     setMmDecimals: (mmDecimals) => change({ mmDecimals }),
-    setNote: (letter, text) => change({ notes: { ...get().notes, [letter]: text } }),
-    setEdging: (letter, code) => change({ edging: { ...get().edging, [letter]: code } }),
+    setNote: (panels, text) => change({ notes: { ...get().notes, ...Object.fromEntries(panels.map((p) => [p, text])) } }),
+    setEdging: (panels, code) => {
+      const edging = { ...get().edging }
+      for (const piece of computeCutlist(get().design).pieces) {
+        if (panels.includes(piece.panel)) edging[piece.panel] = panelCode(piece, code)
+      }
+      change({ edging })
+    },
+    notice: start.lost ? UNMATCHED : null,
+    setNotice: (notice) => set({ notice }),
     setHover: (hover) => set({ hover }),
     setAdvanced: (advanced) => set({ advanced }),
 
     togglePresent: (panel) => {
       const present = { ...get().design.present, [panel]: !get().design.present[panel] }
+      const { notes, edging } = get()
+      // A panel taken out is no longer a piece: what was written about it goes, out loud.
+      if (!present[panel] && (notes[panel]?.trim() || edging[panel])) {
+        const rest = { notes: { ...notes }, edging: { ...edging } }
+        delete rest.notes[panel]
+        delete rest.edging[panel]
+        const what = [notes[panel]?.trim() && 'note', edging[panel] && 'edge banding'].filter(Boolean).join(' and ')
+        set({ notice: `${PANEL_NAMES[panel]} is no longer in the box. Removed its ${what}.` })
+        change(rest)
+      }
       patchDesign({ present })
     },
 
@@ -167,7 +193,7 @@ export const useDiyStore = create<DiyState>((set, get) => {
     movePanel: (panel, index) => patchDesign({ order: moveTo(get().design.order, panel, index) }),
     applyOrder: (order) => patchDesign({ order: [...order] }),
 
-    replace: (design, unit, notes, edging = {}) => change({ design, unit, notes, edging, stockId: stockIdFor(design) }),
+    replace: (design, unit, notes, edging = {}) => change({ design, unit, notes, edging, notice: null, stockId: stockIdFor(design) }),
 
     // Applying a template is `replace` with the template's own design copied,
     // and it deliberately does nothing else. No template id is recorded and
@@ -182,12 +208,12 @@ export const useDiyStore = create<DiyState>((set, get) => {
         present: { ...template.design.present },
         order: [...template.design.order],
       }
-      change({ design, notes: {}, edging: {}, stockId: stockIdFor(design) })
+      change({ design, notes: {}, edging: {}, notice: null, stockId: stockIdFor(design) })
     },
 
     reset: () => {
       const design = emptyDesign()
-      change({ design: { ...design, order: [...DEFAULT_ORDER] }, notes: {}, edging: {}, stockId: stockIdFor(design) })
+      change({ design: { ...design, order: [...DEFAULT_ORDER] }, notes: {}, edging: {}, notice: null, stockId: stockIdFor(design) })
     },
   }
 })
