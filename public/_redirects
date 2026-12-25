@@ -21,6 +21,7 @@
 /diy/icon-180.png         /icon-180.png         200
 /diy/icon-192.png         /icon-192.png         200
 /diy/icon-512.png         /icon-512.png         200
+/diy/og-image.png         /og-image.png         200
 
 # SEO crawler files.
 /diy/robots.txt           /robots.txt           200
